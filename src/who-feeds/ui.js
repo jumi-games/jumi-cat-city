@@ -1,6 +1,7 @@
 // 《焗米：今晚誰餵我？》UI — canvas + WebAudio 合成，零外部檔。
 // 只讀 engine state、送 input、消費 events 做聲光。住戶不講人話：動作+圖示。
 import { createState, step, restart, PLATFORMS, VERB_RADIUS } from './engine.js';
+import { JUMI_TOKENS } from './jumi-tokens.js';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
@@ -221,7 +222,7 @@ function draw() {
       ctx.beginPath(); ctx.arc(X(target.x), Y(target.y), (3.1 + Math.sin(animT * 3.2) * .25) * S, 0, 7); ctx.stroke();
     }
   }
-  drawCat(X, Y, S);
+  drawJumi(X, Y, S);
   drawParticles(X, Y, S);
   updateHud();
 }
@@ -390,8 +391,10 @@ function drawBalcony(p, X, Y, S) {
   }
 }
 
-// 焗米：橘白、不穿衣、兩眼都霧程度不同、歪頭、很吵、愛蹭
-function drawCat(X, Y, S) {
+// 焗米官方 renderer：橘白、不穿衣、兩眼都霧程度不同、歪頭、很吵、愛蹭。
+// 外觀色票/霧度只讀 JUMI_TOKENS（jumi-tokens.js，provisional），本檔不寫死。
+function drawJumi(X, Y, S) {
+  const { coat, face, eyes } = JUMI_TOKENS;
   const c = state.cat, cx = X(c.x), feetY = Y(c.y);
   const running = c.grounded && Math.abs(c.vx) > .5;
   const dance = state.status === 'won';
@@ -405,61 +408,61 @@ function drawCat(X, Y, S) {
   if (dance) ctx.rotate(Math.sin(animT * 9) * .28);
   if (c.gliding) ctx.rotate(-.18);
   const u = S * 1.3; // 放大：手機首屏一眼找到
-  ctx.strokeStyle = '#e8862e'; ctx.lineWidth = u * .34; ctx.lineCap = 'round';
+  ctx.strokeStyle = coat.limbOrange; ctx.lineWidth = u * .34; ctx.lineCap = 'round';
   const wag = Math.sin(animT * (running || dance ? 11 : 4)) * .35;
   ctx.beginPath(); ctx.moveTo(-u * .95, -u * .75);
   ctx.quadraticCurveTo(-u * 1.9, -u * (1.1 + wag), -u * 1.75, -u * (2 + wag)); ctx.stroke();
-  ctx.strokeStyle = '#fff4e0'; ctx.lineWidth = u * .3;
+  ctx.strokeStyle = coat.cream; ctx.lineWidth = u * .3;
   ctx.beginPath(); ctx.moveTo(-u * 1.82, -u * (1.65 + wag));
   ctx.quadraticCurveTo(-u * 1.85, -u * (1.9 + wag), -u * 1.75, -u * (2 + wag)); ctx.stroke();
-  ctx.strokeStyle = '#e8862e'; ctx.lineWidth = u * .3;
+  ctx.strokeStyle = coat.limbOrange; ctx.lineWidth = u * .3;
   const swing = running ? Math.sin(animT * 16) * .55 : 0;
   const legs = (c.gliding || dance)
     ? [[.75, -.25, 1.4, .3], [.45, -.2, .85, .55], [-.7, -.25, -1.45, .25], [-.4, -.2, -.9, .55]] // 張牙舞爪
     : [[.68, -.45, .68 + swing, 0], [.4, -.45, .4 - swing, 0], [-.62, -.45, -.62 - swing, 0], [-.9, -.45, -.9 + swing, 0]];
   for (const [x0, y0, x1, y1] of legs) {
     ctx.beginPath(); ctx.moveTo(x0 * u, y0 * u); ctx.lineTo(x1 * u, y1 * u); ctx.stroke();
-    ctx.fillStyle = '#fff4e0';
+    ctx.fillStyle = coat.cream;
     ctx.beginPath(); ctx.arc(x1 * u, y1 * u, u * .17, 0, 7); ctx.fill();
   }
   const bodyG = ctx.createLinearGradient(0, -u * 1.6, 0, 0);
-  bodyG.addColorStop(0, '#f39c3c'); bodyG.addColorStop(.62, '#f39c3c'); bodyG.addColorStop(.78, '#fff4e0');
+  bodyG.addColorStop(0, coat.bodyOrange); bodyG.addColorStop(.62, coat.bodyOrange); bodyG.addColorStop(.78, coat.cream);
   ctx.fillStyle = bodyG;
   ctx.beginPath(); ctx.ellipse(0, -u * .85, u * 1.12, u * .72, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(180,95,25,.8)'; ctx.lineWidth = u * .14;
+  ctx.strokeStyle = coat.stripe; ctx.lineWidth = u * .14;
   for (const ox of [-.55, -.15, .25]) { ctx.beginPath(); ctx.arc(ox * u, -u * .85, u * .62, Math.PI * 1.15, Math.PI * 1.55); ctx.stroke(); }
   // 頭：歪頭（tilt pose 歪更多，是在看線索）
   ctx.save(); ctx.translate(u * 1.02, -u * 1.5);
   ctx.rotate((c.pose === 'tilt' && c.poseT > 0 ? -.48 : -.16) + Math.sin(animT * 1.8) * .05);
-  ctx.fillStyle = '#f39c3c';
+  ctx.fillStyle = coat.bodyOrange;
   for (const ex of [-.42, .38]) {
     ctx.beginPath();
     ctx.moveTo((ex - .3) * u, -u * .42); ctx.lineTo(ex * u, -u * 1.05); ctx.lineTo((ex + .34) * u, -u * .4);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f7b8a0';
+    ctx.fillStyle = coat.innerEar;
     ctx.beginPath();
     ctx.moveTo((ex - .14) * u, -u * .48); ctx.lineTo(ex * u, -u * .85); ctx.lineTo((ex + .17) * u, -u * .46);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f39c3c';
+    ctx.fillStyle = coat.bodyOrange;
   }
   const faceG = ctx.createLinearGradient(0, -u * .7, 0, u * .7);
-  faceG.addColorStop(0, '#f7a844'); faceG.addColorStop(.55, '#f7a844'); faceG.addColorStop(.72, '#fff4e0');
+  faceG.addColorStop(0, coat.faceOrange); faceG.addColorStop(.55, coat.faceOrange); faceG.addColorStop(.72, coat.cream);
   ctx.fillStyle = faceG;
   ctx.beginPath(); ctx.arc(0, 0, u * .68, 0, 7); ctx.fill();
-  cloudyEye(-u * .27, -u * .08, u * .17, .92); // 一隻很霧
-  cloudyEye(u * .3, -u * .08, u * .17, .45);   // 另一隻小塊霧（兩隻都霧）
-  ctx.fillStyle = '#e87a8a';
+  drawGaze(-u * .27, -u * .08, u * .17, eyes.cloudinessDrawLeft);  // 繪製座標 -x 側很霧
+  drawGaze(u * .3, -u * .08, u * .17, eyes.cloudinessDrawRight);   // 繪製座標 +x 側小塊霧（兩隻都霧）
+  ctx.fillStyle = face.nose;
   ctx.beginPath(); ctx.ellipse(u * .05, u * .22, u * .11, u * .08, 0, 0, 7); ctx.fill();
   if ((c.pose === 'meow' && c.poseT > 0) || dance) {
-    ctx.fillStyle = '#7a2c34';
+    ctx.fillStyle = face.mouthInner;
     ctx.beginPath(); ctx.ellipse(u * .08, u * .48, u * .2, u * .26, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#f28a9a';
+    ctx.fillStyle = face.tongue;
     ctx.beginPath(); ctx.ellipse(u * .08, u * .58, u * .13, u * .1, 0, 0, 7); ctx.fill();
   } else {
-    ctx.strokeStyle = '#8a5a3a'; ctx.lineWidth = u * .06;
+    ctx.strokeStyle = face.mouthLine; ctx.lineWidth = u * .06;
     for (const ox of [0, .22]) { ctx.beginPath(); ctx.arc(ox * u, u * .34, u * .14, .15 * Math.PI, .85 * Math.PI); ctx.stroke(); }
   }
-  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1, u * .035);
+  ctx.strokeStyle = face.whisker; ctx.lineWidth = Math.max(1, u * .035);
   for (const sgn of [-1, 1]) for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.moveTo(sgn * u * .3, u * (.18 + i * .12));
@@ -468,18 +471,19 @@ function drawCat(X, Y, S) {
   }
   ctx.restore(); ctx.restore();
 }
-function cloudyEye(x, y, r, cloudiness) {
-  ctx.fillStyle = '#7a9a5e';
+function drawGaze(x, y, r, cloudiness) {
+  const { eyes } = JUMI_TOKENS;
+  ctx.fillStyle = eyes.iris;
   ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-  ctx.fillStyle = '#2c2418';
+  ctx.fillStyle = eyes.pupil;
   ctx.beginPath(); ctx.ellipse(x, y, r * .32, r * .72, 0, 0, 7); ctx.fill();
   const g = ctx.createRadialGradient(x, y, r * .1, x, y, r);
-  g.addColorStop(0, `rgba(235,242,248,${cloudiness})`);
-  g.addColorStop(.7, `rgba(205,222,235,${cloudiness * .85})`);
-  g.addColorStop(1, `rgba(180,205,225,${cloudiness * .45})`);
+  for (const stop of eyes.fogStops) {
+    g.addColorStop(stop.at, `rgba(${stop.rgb},${cloudiness * stop.alphaScale})`);
+  }
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.fillStyle = eyes.highlight;
   ctx.beginPath(); ctx.arc(x - r * .35, y - r * .4, r * .22, 0, 7); ctx.fill();
 }
 
