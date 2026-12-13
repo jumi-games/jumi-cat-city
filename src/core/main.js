@@ -28,6 +28,7 @@ function drawMap(){
 let lastT=performance.now(),simT=0,mapT=0,needT=0,lastDistrict='',frameN=0;
 function loop(now){
  requestAnimationFrame(loop);
+ if(window.__dollhouseActive){lastT=now;return} /* 娃娃屋前景時城市退背景，不燒 GPU */
  const dt=Math.min(0.05,(now-lastT)/1000);lastT=now;simT+=dt;
  if(meowCD>0)meowCD-=dt; if(meowFatigue>0)meowFatigue=Math.max(0,meowFatigue-dt*0.22);
  /* 日夜 */

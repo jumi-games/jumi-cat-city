@@ -1,0 +1,287 @@
+/* src/dollhouse/ui.css — 娃娃屋前景 UI（捏貓/房間剖面/意圖佇列/建造/日記）
+ * 職責：DollhouseUI 全部樣式，class 一律 dh- 前綴，不碰既有 styles.css。
+ * 原則：聲光少字、手機 390 優先、主 CTA ≥64px、觸控 ≥48px、動畫只用 transform/opacity。
+ * 載入：由整合者 <link> 引入；ui.js 不注入樣式。
+ */
+.dh-root{--dh-ink:#3d2812;--dh-accent:#ff8a3d;--dh-accent2:#ffd84d;--dh-card:#fffdf7;
+ --dh-wall:#ffe9d2;--dh-wall2:#ffd9b8;--dh-floor:#c98d5a;--dh-floor2:#b57a48;
+ --dh-sky1:#8fd3f4;--dh-sky2:#dff4ff;--dh-good:#36d399;--dh-bad:#ef4444;
+ position:relative;width:100%;height:100%;min-height:100dvh;overflow:hidden;
+ font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:var(--dh-ink);
+ background:linear-gradient(180deg,var(--dh-sky1),var(--dh-sky2));-webkit-tap-highlight-color:transparent}
+.dh-root *{box-sizing:border-box}
+.dh-root button{font:inherit;border:0;cursor:pointer;background:none;color:inherit}
+.dh-root button:active{transform:scale(.94)}
+.dh-root button:focus-visible,.dh-root input:focus-visible{outline:3px solid var(--dh-accent2);outline-offset:2px}
+
+/* ---------- 通用大按鈕 / 小圓鈕 ---------- */
+.dh-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:68px;
+ border-radius:22px;background:linear-gradient(180deg,#ffb25e,var(--dh-accent));color:#4a2400;
+ font-size:24px;font-weight:1000;box-shadow:0 6px 0 #d96a1e,0 14px 28px #0003;letter-spacing:.02em}
+.dh-cta:active{transform:translateY(4px) scale(.99);box-shadow:0 2px 0 #d96a1e}
+.dh-iconbtn{width:52px;height:52px;min-width:52px;border-radius:16px;background:#10243bd9;color:#fff;
+ font-size:24px;display:grid;place-items:center;border:2px solid #ffffff44;box-shadow:0 4px 14px #0004}
+.dh-iconbtn.on{background:var(--dh-accent);color:#4a2400;border-color:#fff}
+.dh-chip{min-height:52px;padding:8px 14px;border-radius:999px;background:#fff;color:var(--dh-ink);
+ font-weight:900;font-size:16px;border:3px solid #f0d9bd;box-shadow:0 3px 0 #e3c49c}
+.dh-chip.on{background:var(--dh-accent2);border-color:#fff;box-shadow:0 3px 0 #d9a05b}
+.dh-swatch{width:52px;height:52px;min-width:52px;border-radius:50%;border:4px solid #fff;
+ box-shadow:0 3px 10px #0003,inset 0 -6px 10px #0002}
+.dh-swatch.on{border-color:var(--dh-accent);transform:scale(1.12)}
+
+/* ---------- 捏貓開場 ---------- */
+.dh-creator{position:absolute;inset:0;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom));
+ background:radial-gradient(120% 70% at 50% 0%,#fff3df 0%,#ffe0bd 55%,#ffc98f 100%);z-index:30}
+.dh-creator h1{margin:2px 0 0;font-size:34px;font-weight:1000;text-align:center;letter-spacing:.03em}
+.dh-creator .dh-tag{text-align:center;font-size:17px;font-weight:800;opacity:.75;margin:2px 0 6px}
+.dh-preview{position:relative;height:172px;display:grid;place-items:end center;margin:0 auto;max-width:340px}
+.dh-preview .dh-rug{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:250px;height:52px;
+ border-radius:50%;background:radial-gradient(closest-side,#ff9d76,#e96f4e);opacity:.85}
+.dh-preview .dh-bigcat{position:relative;width:188px;height:164px;cursor:pointer;animation:dh-breathe 2.2s ease-in-out infinite}
+.dh-preview .dh-bigcat.jump{animation:dh-jump .45s ease}
+.dh-name-row{display:flex;gap:8px;max-width:420px;margin:8px auto}
+.dh-name-row input{flex:1;min-width:0;height:60px;border-radius:18px;border:3px solid #f0d9bd;background:#fff;
+ font-size:24px;font-weight:1000;text-align:center;color:var(--dh-ink)}
+.dh-dice{width:60px;height:60px;min-width:60px;border-radius:18px;background:#fff;font-size:30px;
+ border:3px solid #f0d9bd;box-shadow:0 4px 0 #e3c49c}
+.dh-opt{max-width:460px;margin:10px auto}
+.dh-opt h2{font-size:15px;margin:0 0 6px;font-weight:1000;opacity:.8}
+.dh-opt .dh-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dh-creator .dh-cta{max-width:460px;margin:16px auto 4px;position:sticky;bottom:10px;z-index:5}
+.dh-foggy-range{flex:1;min-width:140px;height:52px;accent-color:var(--dh-accent)}
+
+/* ---------- 娃娃屋舞台 ---------- */
+.dh-stage{position:absolute;inset:0;overflow:hidden;z-index:1}
+.dh-sky{position:absolute;inset:0 0 74% 0;background:linear-gradient(180deg,var(--dh-sky1),var(--dh-sky2));transition:background 1.2s}
+.dh-root.dh-dusk .dh-sky{background:linear-gradient(180deg,#7e6bb8,#ffb37e)}
+.dh-root.dh-night{--dh-wall:#8a6a86;--dh-wall2:#75597a;--dh-floor:#7a5638;--dh-floor2:#68482e}
+.dh-root.dh-night .dh-sky{background:linear-gradient(180deg,#141c3a,#2c3a66)}
+.dh-sun{position:absolute;width:54px;height:54px;border-radius:50%;font-size:44px;line-height:54px;text-align:center;
+ transform:translate(-50%,-50%);transition:left 1s linear,top 1s linear;filter:drop-shadow(0 0 18px #ffd84dcc)}
+.dh-cloud{position:absolute;font-size:40px;opacity:.9;animation:dh-drift linear infinite;will-change:transform}
+@keyframes dh-drift{from{transform:translateX(-70px)}to{transform:translateX(110vw)}}
+.dh-skyline{position:absolute;left:0;right:0;bottom:0;height:48%;display:flex;align-items:flex-end;gap:3px;padding:0 4px;opacity:.55}
+.dh-skyline i{flex:1;background:linear-gradient(180deg,#5b7fa6,#3d5a7d);border-radius:4px 4px 0 0;position:relative}
+.dh-root.dh-night .dh-skyline i{background:linear-gradient(180deg,#232f52,#171f3a)}
+.dh-skyline i::after{content:"";position:absolute;inset:18% 22%;background:
+ repeating-linear-gradient(180deg,#ffe9a3 0 4px,transparent 4px 10px),
+ repeating-linear-gradient(90deg,#ffe9a3 0 4px,transparent 4px 9px);opacity:0}
+.dh-root.dh-night .dh-skyline i::after{opacity:.85}
+.dh-rain{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s;
+ background:repeating-linear-gradient(105deg,transparent 0 14px,#bfe3ff99 14px 16px,transparent 16px 30px);
+ background-size:120px 220px;animation:dh-rainfall .5s linear infinite}
+.dh-rain.on{opacity:.7}
+@keyframes dh-rainfall{to{background-position:-30px 220px}}
+
+/* 房間剖面：牆、窗、地板、巷子 */
+.dh-room{position:absolute;left:0;right:0;bottom:0;top:26%;border-top:6px solid #a9744a;
+ background:linear-gradient(180deg,var(--dh-wall) 0%,var(--dh-wall2) 62%,var(--dh-floor) 62.2%,var(--dh-floor2) 100%);
+ transition:background 1.2s;box-shadow:0 -10px 30px #0003}
+.dh-room::before{content:"";position:absolute;left:0;right:0;top:62%;height:8px;background:#8a5a34;opacity:.55}
+.dh-room::after{content:"";position:absolute;left:0;right:0;top:64%;bottom:0;opacity:.35;
+ background:repeating-linear-gradient(90deg,transparent 0 64px,#00000033 64px 66px),
+ repeating-linear-gradient(0deg,transparent 0 34px,#00000022 34px 36px)}
+.dh-window{position:absolute;top:5%;width:27%;height:33%;border:7px solid #a9744a;border-radius:10px;overflow:hidden;
+ background:linear-gradient(180deg,var(--dh-sky1),var(--dh-sky2))}
+.dh-window::before,.dh-window::after{content:"";position:absolute;background:#a9744a}
+.dh-window::before{left:50%;top:0;bottom:0;width:5px;transform:translateX(-50%)}
+.dh-window::after{top:50%;left:0;right:0;height:5px;transform:translateY(-50%)}
+.dh-beam{position:absolute;top:36%;width:34%;height:52%;pointer-events:none;opacity:.5;
+ background:linear-gradient(105deg,#fff3b0aa,transparent 70%);clip-path:polygon(0 0,55% 0,100% 100%,25% 100%)}
+.dh-root.dh-night .dh-beam{opacity:.12}
+.dh-poster{position:absolute;top:8%;font-size:34px;filter:drop-shadow(0 3px 4px #0003)}
+.dh-alley{position:absolute;left:0;right:0;bottom:0;height:9%;background:linear-gradient(180deg,#6b7c8c,#4c5a68);
+ border-top:4px dashed #ffd84d88}
+.dh-actors{position:absolute;inset:0}
+.dh-lamp{position:absolute;top:0;font-size:38px;transform-origin:top center;animation:dh-sway 4s ease-in-out infinite alternate}
+@keyframes dh-sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.dh-root.dh-night .dh-lamp{filter:drop-shadow(0 0 22px #ffd84d)}
+
+/* ---------- 物件 ---------- */
+.dh-obj{position:absolute;transform:translate(-50%,-100%);text-align:center;cursor:pointer;min-width:52px;min-height:52px;
+ display:grid;place-items:end center;background:none;padding:0;will-change:transform}
+.dh-obj .dh-obj-icon{font-size:38px;line-height:1;filter:drop-shadow(0 5px 5px #0004);display:block}
+.dh-obj .dh-obj-name{font-size:11px;font-weight:900;background:#fffdf7cc;border-radius:99px;padding:1px 7px;margin-top:1px}
+.dh-obj .dh-occ{position:absolute;top:-14px;right:-6px;background:var(--dh-accent);color:#fff;font-size:12px;
+ font-weight:1000;border-radius:99px;min-width:24px;height:24px;display:grid;place-items:center;border:2px solid #fff}
+.dh-obj.dh-dragging{opacity:.75;z-index:60!important}
+.dh-root.dh-building .dh-obj{outline:3px dashed #ff8a3d99;outline-offset:3px;border-radius:14px}
+.dh-obj.dh-pop{animation:dh-objpop .4s ease}
+@keyframes dh-objpop{40%{transform:translate(-50%,-112%) scale(1.18)}}
+
+/* ---------- 貓與人類 ---------- */
+.dh-actor{position:absolute;transform:translate(-50%,-100%);cursor:pointer;background:none;padding:0;
+ min-width:56px;min-height:56px;will-change:transform;transition:none}
+.dh-actor .dh-body{position:relative;display:block;width:64px;height:56px;margin:0 auto}
+.dh-actor .dh-shadow{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);width:64px;height:14px;
+ border-radius:50%;background:#00000030}
+.dh-actor .dh-nametag{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);white-space:nowrap;
+ font-size:12px;font-weight:1000;background:#10243bb8;color:#fff;border-radius:99px;padding:2px 9px;pointer-events:none}
+.dh-actor.dh-selected .dh-nametag{background:var(--dh-accent);color:#4a2400}
+.dh-actor.dh-selected::after{content:"";position:absolute;left:50%;bottom:-8px;width:78px;height:20px;
+ transform:translateX(-50%);border:4px solid var(--dh-accent2);border-radius:50%;animation:dh-ring 1s ease-in-out infinite alternate}
+@keyframes dh-ring{from{opacity:.55}to{opacity:1}}
+.dh-bubble{position:absolute;left:58%;bottom:calc(100% - 6px);transform:translateX(-50%) scale(0);transform-origin:bottom center;
+ background:#fff;border-radius:16px;padding:4px 10px;font-size:22px;line-height:1.15;font-weight:1000;white-space:nowrap;
+ box-shadow:0 5px 14px #0003;pointer-events:none;z-index:5}
+.dh-bubble::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+ border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+.dh-bubble.on{animation:dh-bubblepop .28s cubic-bezier(.2,1.6,.4,1) forwards}
+.dh-bubble.dh-shout{font-size:19px;color:#c2410c;background:#fff7e0}
+@keyframes dh-bubblepop{to{transform:translateX(-50%) scale(1)}}
+.dh-hearts{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);font-size:20px;pointer-events:none;
+ animation:dh-floatup 1.1s ease-out forwards;white-space:nowrap}
+@keyframes dh-floatup{to{transform:translate(-50%,-46px);opacity:0}}
+
+/* SVG 貓部件動畫（transform-box 讓旋轉中心正確） */
+.dh-cat-svg{width:100%;height:100%;overflow:visible;display:block}
+.dh-cat-svg .dh-tail{transform-box:fill-box;transform-origin:0% 90%;animation:dh-tailwag 1.6s ease-in-out infinite alternate}
+.dh-cat-svg .dh-ear-l,.dh-cat-svg .dh-ear-r{transform-box:fill-box;transform-origin:50% 100%}
+.dh-cat-svg .dh-ear-l{animation:dh-eartwitch 3.4s ease-in-out infinite}
+.dh-cat-svg .dh-head{transform-box:fill-box;transform-origin:50% 85%;transition:transform .35s ease}
+.dh-cat-svg .dh-leg{transform-box:fill-box;transform-origin:50% 0%}
+@keyframes dh-tailwag{from{transform:rotate(-14deg)}to{transform:rotate(20deg)}}
+@keyframes dh-eartwitch{0%,88%,100%{transform:rotate(0)}92%{transform:rotate(-16deg)}96%{transform:rotate(6deg)}}
+@keyframes dh-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@keyframes dh-jump{40%{transform:translateY(-34px) rotate(-4deg)}}
+.dh-pose-walk .dh-body{animation:dh-bob .34s ease-in-out infinite alternate}
+.dh-pose-walk .dh-leg{animation:dh-legswing .34s ease-in-out infinite alternate}
+.dh-pose-walk .dh-leg-b{animation-direction:alternate-reverse}
+@keyframes dh-bob{to{transform:translateY(-5px)}}
+@keyframes dh-legswing{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.dh-pose-sleep .dh-body{animation:dh-breathe 2.6s ease-in-out infinite}
+.dh-pose-sleep .dh-tail{animation-duration:4s}
+.dh-pose-tilt .dh-head{transform:rotate(19deg)}
+.dh-pose-belly .dh-body{transform:rotate(168deg) scale(.96)}
+.dh-pose-belly .dh-leg{animation:dh-pawwave .5s ease-in-out infinite alternate}
+@keyframes dh-pawwave{from{transform:rotate(-30deg)}to{transform:rotate(34deg)}}
+.dh-pose-hiss .dh-body{animation:dh-arch .5s ease}
+.dh-pose-hiss .dh-ear-l{transform:rotate(-38deg)}.dh-pose-hiss .dh-ear-r{transform:rotate(38deg)}
+.dh-pose-hiss .dh-tail{animation:dh-tailpuff .18s ease-in-out infinite alternate}
+@keyframes dh-arch{40%{transform:scale(1.08,1.16) translateY(-4px)}}
+@keyframes dh-tailpuff{from{transform:rotate(-30deg) scale(1.15)}to{transform:rotate(34deg) scale(1.2)}}
+.dh-pose-eat .dh-head{animation:dh-nod .42s ease-in-out infinite alternate}
+@keyframes dh-nod{from{transform:rotate(4deg) translateY(0)}to{transform:rotate(13deg) translateY(4px)}}
+.dh-actor.dh-refuse .dh-head{animation:dh-shakehead .5s ease}
+@keyframes dh-shakehead{20%{transform:rotate(-17deg)}45%{transform:rotate(15deg)}70%{transform:rotate(-10deg)}}
+.dh-actor.dh-hop .dh-body{animation:dh-jump .45s ease}
+.dh-human .dh-body{width:54px;height:92px}
+.dh-human-fig{font-size:72px;line-height:1;display:block;filter:drop-shadow(0 5px 5px #0004)}
+.dh-human.dh-pose-walk .dh-body{animation:dh-bob .4s ease-in-out infinite alternate}
+
+/* ---------- 頂欄 / 底欄 ---------- */
+.dh-topbar{position:absolute;top:0;left:0;right:0;z-index:20;display:flex;gap:8px;align-items:center;
+ padding:calc(8px + env(safe-area-inset-top)) 10px 8px;pointer-events:none}
+.dh-topbar>*{pointer-events:auto}
+.dh-clock{background:#10243bd9;color:#fff;border:2px solid #ffffff44;border-radius:999px;padding:10px 14px;
+ font-weight:1000;font-size:16px;white-space:nowrap}
+.dh-exit{margin-left:auto;min-height:56px;padding:8px 18px;border-radius:18px;font-size:18px;font-weight:1000;
+ background:linear-gradient(180deg,#7dd3fc,#38bdf8);color:#082f49;box-shadow:0 5px 0 #0284c7,0 10px 22px #0003}
+.dh-bottombar{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:8px 10px calc(10px + env(safe-area-inset-bottom));
+ background:linear-gradient(180deg,transparent,#0d1d30b8 42%);display:flex;flex-direction:column;gap:8px}
+.dh-faces{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.dh-faces::-webkit-scrollbar{display:none}
+.dh-face{flex:none;min-width:66px;min-height:60px;border-radius:18px;background:#ffffff30;color:#fff;
+ font-weight:1000;font-size:13px;border:3px solid transparent;padding:4px 8px;backdrop-filter:blur(4px)}
+.dh-face span{display:block;font-size:24px;line-height:1.1}
+.dh-face.on{border-color:var(--dh-accent2);background:#ffffff4d}
+.dh-face .dh-face-mood{font-size:15px}
+.dh-tools{display:flex;gap:8px}
+.dh-tools .dh-tool{flex:1;min-height:64px;border-radius:18px;background:#fffdf7;color:var(--dh-ink);
+ font-weight:1000;font-size:16px;box-shadow:0 4px 0 #d9b98a;padding:4px}
+.dh-tools .dh-tool span{display:block;font-size:26px;line-height:1.1}
+.dh-tools .dh-tool.on{background:var(--dh-accent2)}
+
+/* ---------- 意圖佇列 ---------- */
+.dh-queue{position:absolute;left:10px;top:calc(76px + env(safe-area-inset-top));z-index:18;display:flex;gap:7px}
+.dh-q{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--dh-ink);font-size:26px;position:relative;
+ border:4px solid var(--dh-good);box-shadow:0 5px 14px #0005;display:grid;place-items:center}
+.dh-q:first-child{border-color:var(--dh-accent2);animation:dh-bob .55s ease-in-out infinite alternate}
+.dh-q::after{content:"✕";position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;
+ background:var(--dh-bad);color:#fff;font-size:14px;font-weight:1000;display:grid;place-items:center;border:2px solid #fff}
+.dh-q-full{animation:dh-shakehead .4s ease}
+
+/* ---------- 選單 / 關係卡（底部 sheet） ---------- */
+.dh-sheet{position:absolute;left:8px;right:8px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:24;
+ background:var(--dh-card);border-radius:24px;padding:12px;box-shadow:0 16px 40px #0006;
+ transform:translateY(24px);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .22s}
+.dh-sheet.on{transform:none;opacity:1;pointer-events:auto}
+.dh-sheet h3{margin:0 0 8px;font-size:20px;display:flex;align-items:center;gap:8px}
+.dh-sheet h3 .dh-close{margin-left:auto;width:48px;height:48px;border-radius:50%;background:#f3e3cf;font-size:20px;flex:none}
+.dh-intents{display:flex;gap:8px;flex-wrap:wrap}
+.dh-intent{flex:1;min-width:76px;min-height:72px;border-radius:18px;background:#ffe9c9;color:#4a2c14;
+ font-weight:1000;font-size:16px;box-shadow:0 4px 0 #d9a05b;padding:6px 4px}
+.dh-intent span{display:block;font-size:30px;line-height:1.1}
+.dh-rel{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:16px;font-weight:800}
+.dh-rel .dh-rel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dh-rel .dh-rel-who{background:#fff1de;border-radius:99px;padding:4px 12px}
+.dh-needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px;margin-top:10px}
+.dh-need{background:#f7ead6;border-radius:12px;padding:5px 8px;font-size:13px;font-weight:900}
+.dh-need .dh-bar{height:9px;background:#0002;border-radius:99px;overflow:hidden;margin-top:3px}
+.dh-need .dh-bar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#a3e635);border-radius:99px;transition:width .4s}
+.dh-need.low .dh-bar i{background:linear-gradient(90deg,#ef4444,#f59e0b)}
+.dh-need.low{animation:dh-bob .5s ease-in-out infinite alternate}
+
+/* ---------- 建造模式 ---------- */
+.dh-palette{position:absolute;left:8px;right:8px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:24;
+ background:var(--dh-card);border-radius:24px;padding:12px;box-shadow:0 16px 40px #0006;display:none}
+.dh-palette.on{display:block}
+.dh-palette h3{margin:0 0 8px;font-size:18px}
+.dh-palette .dh-pal-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.dh-palette .dh-pal-row::-webkit-scrollbar{display:none}
+.dh-pal{flex:none;width:74px;min-height:78px;border-radius:18px;background:#ffe9c9;font-weight:1000;font-size:14px;
+ box-shadow:0 4px 0 #d9a05b;padding:6px 2px}
+.dh-pal span{display:block;font-size:34px;line-height:1.15}
+.dh-pal.on{background:var(--dh-accent2);outline:3px solid var(--dh-accent)}
+.dh-testbtn{width:100%;min-height:64px;margin-top:10px;border-radius:20px;font-size:21px;font-weight:1000;
+ background:linear-gradient(180deg,#6ee7b7,#10b981);color:#052e22;box-shadow:0 5px 0 #047857}
+.dh-verdict{position:absolute;left:50%;top:20%;transform:translate(-50%,-16px) scale(.9);z-index:26;
+ background:#fffdf7f2;border:4px solid var(--dh-accent2);border-radius:26px;padding:16px 22px;text-align:center;
+ font-size:22px;font-weight:1000;box-shadow:0 18px 44px #0006;opacity:0;pointer-events:none;transition:.3s cubic-bezier(.2,1.5,.4,1);
+ max-width:88vw}
+.dh-verdict.on{opacity:1;transform:translate(-50%,0) scale(1)}
+.dh-verdict .dh-stars{font-size:34px;letter-spacing:4px;display:block}
+
+/* ---------- 日記四格 ---------- */
+.dh-modal{position:absolute;inset:0;z-index:40;background:#10243b99;display:none;place-items:center;padding:16px}
+.dh-modal.on{display:grid}
+.dh-diary{background:var(--dh-card);border-radius:28px;padding:16px;width:min(430px,100%);max-height:92dvh;overflow-y:auto;
+ box-shadow:0 24px 60px #0008;animation:dh-bubblepop .3s cubic-bezier(.2,1.5,.4,1)}
+.dh-diary h2{margin:0 0 4px;font-size:26px;text-align:center}
+.dh-diary .dh-diary-sub{text-align:center;opacity:.7;font-weight:800;margin:0 0 12px}
+.dh-panels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dh-panel{border:4px solid var(--dh-ink);border-radius:16px;min-height:150px;padding:10px;position:relative;overflow:hidden;
+ background:linear-gradient(180deg,#fff6e3,#ffe3c2)}
+.dh-panel:nth-child(2){background:linear-gradient(180deg,#e3f4ff,#c8e8ff)}
+.dh-panel:nth-child(3){background:linear-gradient(180deg,#ffe9f2,#ffd3e4)}
+.dh-panel:nth-child(4){background:linear-gradient(180deg,#e9ffe3,#cdefc2)}
+.dh-panel .dh-panel-no{position:absolute;top:6px;left:8px;font-weight:1000;opacity:.45;font-size:15px}
+.dh-panel .dh-panel-icon{font-size:58px;text-align:center;display:block;margin:14px 0 6px;animation:dh-bob 1.2s ease-in-out infinite alternate}
+.dh-panel p{margin:0;text-align:center;font-weight:1000;font-size:16px;line-height:1.35}
+.dh-diary .dh-cta{margin-top:14px}
+.dh-diary .dh-ghost{width:100%;min-height:56px;margin-top:8px;border-radius:18px;background:#f3e3cf;
+ font-weight:1000;font-size:17px}
+
+/* 點擊聲光回饋 */
+.dh-ripple{position:absolute;width:18px;height:18px;border:4px solid var(--dh-accent2);border-radius:50%;
+ transform:translate(-50%,-50%);pointer-events:none;z-index:35;animation:dh-ripple .45s ease-out forwards}
+@keyframes dh-ripple{to{width:84px;height:84px;opacity:0}}
+.dh-toast{position:absolute;left:50%;top:calc(74px + env(safe-area-inset-top));transform:translate(-50%,-14px);z-index:28;
+ background:#10243bee;color:#fff;border:3px solid var(--dh-accent2);border-radius:999px;padding:11px 18px;
+ font-weight:1000;font-size:17px;opacity:0;transition:.22s;pointer-events:none;max-width:92vw;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.dh-toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:430px){
+ .dh-creator h1{font-size:30px}.dh-preview{height:186px}.dh-preview .dh-bigcat{width:186px;height:168px}
+ .dh-actor .dh-body{width:68px;height:60px}.dh-obj .dh-obj-icon{font-size:40px}
+ .dh-exit{font-size:16px;padding:8px 13px}.dh-clock{font-size:14px;padding:9px 11px}
+}
+@media (prefers-reduced-motion:reduce){
+ .dh-root *, .dh-root *::before, .dh-root *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* 整合修（截圖親驗）：標籤牆是文字牆，物件名/貓名預設隱藏，點開才看 */
+.dh-obj .dh-obj-name{display:none}
+.dh-actor .dh-nametag{opacity:0;transition:opacity .2s}
+.dh-actor.dh-selected .dh-nametag{opacity:1}
