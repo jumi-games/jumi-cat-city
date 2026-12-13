@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>捏貓全城3D｜捏你的貓，吵醒整座城市</title>
+<meta name="description" content="捏一隻屬於你的貓家族，住進超大3D城市：跟全城貓與人互動、討飯、交朋友、搶地盤、大喵連鎖。焗米是地頭貓鄰居。">
+<meta property="og:title" content="捏貓全城3D"><meta property="og:description" content="捏你的貓，吵醒整座城市。">
+<!-- 獨立 repo 骨架：原 canonical/og:image/favicon 指向主站，已移除。Three.js r149（MIT）複製自主站 assets/three.min.js 至 src/vendor/，離線可跑。 -->
+<link rel="stylesheet" href="src/ui/styles.css">
+</head><body>
+<canvas id="cv"></canvas>
+<div class="hud" id="top"><button class="icon" onclick="location.href='./'" aria-label="首頁">⌂</button>
+<span class="pill" id="clock">☀️ Day1 09:00</span><span class="pill" id="district">🏙️ 中央廣場</span><span class="pill" id="score">🐾 朋友0 地盤0</span>
+<span style="flex:1"></span><button class="icon" id="soundBtn" aria-label="聲音">🔊</button><button class="icon" id="shareBtn" aria-label="分享">↗</button></div>
+<div class="hud" id="toast"></div><div class="hud" id="ticker">📰 焗米在市場大叫：飯呢？！</div>
+<div class="hud" id="queue"></div><canvas class="hud" id="map" width="264" height="264" title="點地圖去那裡"></canvas>
+<section class="hud" id="sheet"></section>
+<div class="hud" id="bottom">
+<div id="family"></div><div id="needs"></div>
+<div id="controls"><div id="joy"><div id="stick">🐾</div></div>
+<div id="acts">
+<button class="act" data-act="eat"><span>🍗</span>找飯</button>
+<button class="act" data-act="nap"><span>😴</span>睡覺</button>
+<button class="act" data-act="groom"><span>🫧</span>舔毛</button>
+<button class="act" data-act="mark"><span>🚩</span>佔地盤</button>
+<button class="act" data-act="tilt"><span>🫣</span>歪頭看</button>
+<button class="act" data-act="zoom"><span>💨</span>暴衝</button>
+<button class="act" data-act="call"><span>📣</span>叫家人</button>
+<button class="act" data-act="build"><span>🏠</span>蓋窩</button>
+<button class="act" data-act="edit"><span>🎨</span>捏貓</button>
+</div><button id="meow">喵！！<small>吵全城</small></button></div></div>
+<div class="hud" id="creator">
+<div id="ctitle"><h1>🏙️ 捏貓全城3D</h1><p>捏你的貓家族，住進超大城市，吵醒所有人！<br><small id="comboN"></small></p></div>
+<div id="cpanel">
+<div id="famTabs"></div>
+<div class="row"><b>名字</b><input id="nameIn" maxlength="6" value="小橘"><button id="diceBtn" aria-label="隨機捏">🎲</button></div>
+<div id="optRows"></div>
+<button id="startBtn">🐾 住進全城！</button>
+</div></div>
+<script src="src/vendor/three.min.js"></script>
+<script src="src/core/boot.js"></script>
+<script src="src/world/city.js"></script>
+<script src="src/cats/models.js"></script>
+<script src="src/creator/creator.js"></script>
+<script src="src/audio/meow.js"></script>
+<script src="src/sim/population.js"></script>
+<script src="src/sim/entities.js"></script>
+<script src="src/ui/hud.js"></script>
+<script src="src/sim/actions.js"></script>
+<script src="src/sim/ai.js"></script>
+<script src="src/core/main.js"></script>
+</body></html>

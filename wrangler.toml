@@ -1,0 +1,21 @@
+# Cloudflare Pages project for the cat-city game.
+# Free tier only, zero cost, no payment method required.
+# Deploy (CTO runs this after integration, not before):
+#   wrangler pages deploy . --project-name=jumi-cat-city
+# or connect the git repo in the Cloudflare dashboard with build output
+# directory "." and no build command.
+name = "jumi-cat-city"
+pages_build_output_dir = "."
+compatibility_date = "2025-01-01"
+
+# KV is NOT created or bound yet. Until it is, the API runs in honest
+# fallback mode: share codes are self-contained encoded strings and the
+# chaos leaderboard is per-isolate memory (see functions/api/chaos.js).
+# To enable persistent storage later (free tier includes KV):
+#   1. wrangler kv namespace create CAT_CITY_KV
+#   2. uncomment the block below and paste the real id it prints
+#   3. redeploy; handlers auto-detect env.CAT_CITY_KV, no code change
+#
+# [[kv_namespaces]]
+# binding = "CAT_CITY_KV"
+# id = "PASTE_REAL_NAMESPACE_ID_HERE"
