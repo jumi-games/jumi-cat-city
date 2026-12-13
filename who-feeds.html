@@ -11,8 +11,7 @@
   <canvas id="cv"></canvas>
 
   <div id="hud">
-    <div id="dots" aria-label="亮起的窗"></div>
-    <div id="dusk"><div id="duskFill"></div></div>
+    <div id="dots" aria-label="餵到的窗"></div>
     <button class="hudBtn" id="muteBtn" aria-label="靜音">🔊</button>
     <button class="hudBtn" id="restartBtn" aria-label="重開">↺</button>
   </div>
@@ -22,22 +21,24 @@
       <button class="ctl" id="btnLeft" aria-label="左">◀</button>
       <button class="ctl" id="btnRight" aria-label="右">▶</button>
     </div>
-    <div class="pad">
-      <button class="ctl" id="btnMeow" aria-label="喵">喵</button>
-      <button class="ctl" id="btnRub" aria-label="蹭翻肚">蹭</button>
-      <button class="ctl big" id="btnJump" aria-label="跳">跳</button>
+    <div class="pad right">
+      <button class="ctl jump" id="btnJump" aria-label="跳">跳</button>
+      <div class="verbs">
+        <button class="ctl verb" id="btn-meow" aria-label="大喵">喵</button>
+        <button class="ctl verb" id="btn-rub" aria-label="蹭">蹭</button>
+        <button class="ctl verb" id="btn-belly" aria-label="翻肚">肚</button>
+      </div>
     </div>
   </div>
 
   <div class="overlay" id="titleOverlay">
     <h1>焗米：今晚誰餵我？</h1>
-    <p>天黑前喵醒七扇窗！</p>
+    <p>喵醒七扇窗，討到飯！</p>
     <button class="startBtn" id="startBtn">喵！開始</button>
-    <p class="hint">跑跳滑翔 · 喵醒窗 · 蹭翻肚討飯</p>
   </div>
 
   <div class="overlay hidden" id="endOverlay">
-    <h1 id="endTitle">今晚有飯吃了！</h1>
+    <h1>今晚有飯吃了！🍚</h1>
     <p id="endText"></p>
     <button class="startBtn" id="againBtn">再喵一次</button>
   </div>
