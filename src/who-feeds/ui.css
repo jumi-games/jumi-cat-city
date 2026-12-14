@@ -16,9 +16,14 @@ body {
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
   pointer-events: none;
 }
-#dots { flex: 1; display: flex; gap: 6px; font-size: 22px; line-height: 1; text-shadow: 0 1px 4px #0009; }
-#dots .unfed { color: #8a94b8; opacity: .55; }
-#dots .fed { filter: drop-shadow(0 0 6px #ffd76a); }
+#dots { flex: 1; display: flex; gap: 7px; font-size: 25px; line-height: 1; text-shadow: 0 1px 4px #0009; }
+#dots .unfed { color: var(--dot, #8a94b8); opacity: .75; }
+#dots .half { filter: drop-shadow(0 0 5px #ff9ec8); }
+#dots .fed { filter: drop-shadow(0 0 7px #ffd76a); }
+/* 標題畫面不露控制鈕/HUD：首屏只有標題+一句+開始 */
+#hud, #controls { transition: opacity .35s ease; }
+body:not(.playing) #hud, body:not(.playing) #controls { opacity: 0; pointer-events: none; }
+body:not(.playing) #controls .ctl, body:not(.playing) .hudBtn { pointer-events: none; }
 .hudBtn {
   pointer-events: auto; width: 48px; height: 48px; border-radius: 50%;
   border: 2px solid #fff3; background: #0008; color: #fff7e8;
@@ -47,7 +52,10 @@ body {
 body.near-window .ctl.verb {
   border-color: #ffd76a; background: #b85c1ee6;
   box-shadow: 0 0 18px #ffd76a99, 0 4px 14px #0008;
+  animation: verbPulse .9s ease-in-out infinite alternate;
 }
+@keyframes verbPulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+.ctl.verb:active, .ctl.verb.down { animation: none; }
 .ctl:active, .ctl.down { transform: scale(.9); background: #ffb347; color: #40260a; }
 
 .overlay {

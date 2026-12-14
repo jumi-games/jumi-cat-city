@@ -2,11 +2,14 @@
 // 只讀 engine state、送 input、消費 events 做聲光。住戶不講人話：動作+圖示。
 import { createState, step, restart, PLATFORMS, VERB_RADIUS } from './engine.js';
 import { JUMI_TOKENS } from './jumi-tokens.js';
+import { drawBackdrop, drawFacade, drawCourtyard, roundRect as rrPath } from './scenery.js';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
 const state = createState();
 let started = false, muted = false, seenEvents = 0, animT = 0, wonAt = null;
+let lastDt = 1 / 60, bellT = 0, dustT = 0, shakeT = 0, squashT = 0, celebrateUntil = 0;
+const cam = { x: null, lift: 0 }; // 平滑相機：不硬切、不跳格
 const particles = [], reactions = new Map(), bubbleQueue = []; // windowId -> {icon,anim,t0,big,hint}
 const input = { left: false, right: false, jumpHeld: false };
 const pressed = { jump: false, meow: false, rub: false, belly: false };
@@ -30,7 +33,7 @@ function audio() {
   if (AC?.state === 'suspended') AC.resume();
   return AC;
 }
-function tone(f0, f1, dur, type = 'sine', vol = 0.16, delay = 0) {
+function tone(f0, f1, dur, type = 'sine', vol = 0.16, delay = 0, pan = 0) {
   const ac = audio(); if (!ac || muted) return;
   const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
   o.type = type;
@@ -39,7 +42,9 @@ function tone(f0, f1, dur, type = 'sine', vol = 0.16, delay = 0) {
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.05);
+  let out = g;
+  if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-.85, Math.min(.85, pan)); g.connect(p); out = p; }
+  o.connect(g); out.connect(ac.destination); o.start(t); o.stop(t + dur + 0.05);
 }
 const sfx = {
   meow(big = false) { const k = big ? 1.25 : 1; tone(620 * k, 1180 * k, .16, 'sawtooth', .07); tone(1180 * k, 560 * k, .22, 'sawtooth', .07, .14); },
@@ -52,6 +57,8 @@ const sfx = {
   land() { tone(140, 70, .1, 'sine', .09); },
   click() { tone(900, 1200, .07, 'triangle', .09); },
   won() { [660, 880, 1108, 1318, 1760, 2200].forEach((f, i) => tone(f, f, .42, 'triangle', .15, i * .13)); sfx.meow(true); },
+  // 方向鈴：樓層越高音越高、左右聲道分邊、越近越大聲（設計表 bell）
+  bell(floor, pan, vol) { const f = 540 + floor * 95; tone(f, f, .5, 'sine', vol, 0, pan); tone(f * 2, f * 2, .3, 'sine', vol * .35, 0, pan); },
 };
 
 // ---------- 輸入（按下立即聲光，100ms 內） ----------
@@ -86,7 +93,9 @@ addEventListener('keyup', (e) => {
 function startGame() {
   audio(); sfx.meow(true);
   restart(state); seenEvents = 0; particles.length = 0; reactions.clear(); wonAt = null;
+  cam.x = null; cam.lift = 0; bellT = 1.2; shakeT = 0; celebrateUntil = 0;
   started = true;
+  document.body.classList.add('playing');
   $('titleOverlay').classList.add('hidden');
   $('endOverlay').classList.add('hidden');
 }
@@ -121,10 +130,19 @@ function consumeEvents() {
       react(w.id, icon, anim, { hint: e.result === 'laugh' ? VERB_ICON[e.hint] : null, big: e.big });
       if (e.result === 'laugh') sfx.laugh();
       else if (e.result === 'half') { sfx.half(); burst(w.x, w.y, '❤️', 5); }
+    } else if (e.type === 'verb' && !w) {
+      // 無目標按招也要看得見：頭上冒「？」+ 聲波圈，不准靜默（P1 教訓）
+      particles.push({ kind: 'icon', icon: '？', x: state.cat.x, y: state.cat.y + 3.1, vx: 0, vy: 1.1, t: 0, life: .75 });
+      spawnRing();
+    } else if (e.type === 'passby-verb' && w) {
+      burst(state.cat.x, state.cat.y + 2.4, '❤️', 4);
     } else if (e.type === 'window-fed' && w) {
       sfx.fed(Math.round((w.y - 1.6) / 3));
       burst(w.x, w.y, w.id === 1 || w.id === 7 ? '🐟' : '🥫', 12);
+      burst(w.x, w.y, '❤️', 7); burst(w.x, w.y, '✨', 7);
+      particles.push({ kind: 'ring', x: w.x, y: w.y, t: 0, life: .6 });
       particles.push({ kind: 'food', icon: w.id === 1 || w.id === 7 ? '🐟' : '🥫', x: w.x, y: w.y, t: 0, life: .8 });
+      shakeT = Math.max(shakeT, .22); celebrateUntil = animT + .95; // 焗米跳一下慶祝
     } else if (e.type === 'link' && w) {
       react(w.id, { 'W1-W7': '🐟', 'W4-W2': '❗', 'W3-W5': '🐟', 'W5-W3': '📱' }[e.link], 'hop');
       burst(w.x, w.y, '✨', 8); sfx.half();
@@ -134,11 +152,21 @@ function consumeEvents() {
       react(w.id, PASSBY_ICON[w.id], 'lean');
     } else if (e.type === 'jumi-auto-meow') { sfx.meow(true); spawnRing(); }
     else if (e.type === 'jump') sfx.jump();
-    else if (e.type === 'land') sfx.land();
-    else if (e.type === 'won') {
-      sfx.won(); wonAt = animT;
-      $('endText').textContent = `七扇全亮 · ${state.t.toFixed(0)} 秒 · 喵 ${state.counts.meow} 聲`;
-      setTimeout(() => $('endOverlay').classList.remove('hidden'), 1600);
+    else if (e.type === 'land') {
+      sfx.land(); squashT = .18;
+      for (let i = 0; i < 6; i++) particles.push({ kind: 'dust', x: state.cat.x + (Math.random() - .5) * 1.6, y: state.cat.y + .15, vx: (Math.random() - .5) * 3.4, vy: .6 + Math.random(), t: 0, life: .45 });
+    } else if (e.type === 'won') {
+      sfx.won(); wonAt = animT; shakeT = .5;
+      // 七窗依序爆愛心，焗米跳舞 2.6 秒才出結算（大合照先看）
+      state.windows.forEach((win, i) => setTimeout(() => { burst(win.x, win.y, '❤️', 9); burst(win.x, win.y, '✨', 6); }, i * 190));
+      let best = null;
+      try {
+        best = +localStorage.getItem('who-feeds-best') || null;
+        if (!best || state.t < best) { best = state.t; localStorage.setItem('who-feeds-best', String(best)); }
+      } catch { /* 無痕模式不存 */ }
+      $('endText').textContent = `七扇全亮 · ${state.t.toFixed(0)} 秒 · 喵 ${state.counts.meow} 聲` +
+        (best ? ` · 最快 ${best.toFixed(0)} 秒` : '');
+      setTimeout(() => $('endOverlay').classList.remove('hidden'), 2600);
     }
   }
 }
@@ -155,20 +183,23 @@ function draw() {
   const W = innerWidth, H = innerHeight, aspect = W / H;
   const viewW = aspect >= 1.5 ? 36 : aspect >= 1 ? 30 : 15; // 拉近：貓夠大、樓填滿畫面
   const S = W / viewW;
-  const camX = Math.max(0, Math.min(100 - viewW, state.cat.x - viewW * 0.38));
-  const groundY = H * (aspect < 1 ? 0.80 : 0.86) + Math.min(9, Math.max(0, state.cat.y)) * S * 0.42;
-  const X = (wx) => (wx - camX) * S, Y = (wy) => groundY - wy * S;
+  // 平滑相機 + 速度前瞻（Aurelia 教訓：相機步跳是手感殺手）
+  const targetCamX = Math.max(0, Math.min(100 - viewW, state.cat.x + state.cat.vx * .22 - viewW * 0.38));
+  const targetLift = Math.min(9, Math.max(0, state.cat.y)) * S * 0.42;
+  if (cam.x == null) { cam.x = targetCamX; cam.lift = targetLift; }
+  const k = 1 - Math.exp(-lastDt * 5.5);
+  cam.x += (targetCamX - cam.x) * k;
+  cam.lift += (targetLift - cam.lift) * (1 - Math.exp(-lastDt * 4));
+  const shake = shakeT > 0 ? shakeT * S * .35 : 0;
+  const shX = shake ? (Math.random() - .5) * shake : 0, shY = shake ? (Math.random() - .5) * shake : 0;
+  const camX = cam.x;
+  const groundY = H * (aspect < 1 ? 0.80 : 0.86) + cam.lift;
+  const X = (wx) => (wx - camX) * S + shX, Y = (wy) => groundY - wy * S + shY;
 
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#232f5e'); sky.addColorStop(.6, '#6e4a72'); sky.addColorStop(1, '#ff9e5f');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#f7ead0';
-  ctx.beginPath(); ctx.arc(W * .9, H * .1, Math.max(15, S), 0, 7); ctx.fill();
-  for (let i = 0; i < 70; i++) { // 星星
-    const sx = ((i * 137.5) % 100) / 100 * W, sy = ((i * 89.3) % 45) / 100 * H;
-    ctx.fillStyle = `rgba(255,250,220,${.35 + .4 * Math.abs(Math.sin(animT * 1.5 + i))})`;
-    ctx.beginPath(); ctx.arc(sx, sy, 1.6, 0, 7); ctx.fill();
-  }
+  drawBackdrop(ctx, { W, H, S, camX, animT, groundY });
 
   // 大樓立面
   const bx = X(6), bw = 88 * S, by = Y(13.4);
@@ -179,51 +210,34 @@ function draw() {
   for (let wy = 1; wy < 13.4; wy += 1.1) { ctx.beginPath(); ctx.moveTo(bx, Y(wy)); ctx.lineTo(bx + bw, Y(wy)); ctx.stroke(); }
   ctx.fillStyle = '#3a2c44';
   ctx.beginPath(); ctx.moveTo(bx - S, by); ctx.lineTo(bx + bw / 2, by - 2.2 * S); ctx.lineTo(bx + bw + S, by); ctx.closePath(); ctx.fill();
-
-  // 庭院燈串（填空 + 暖）
-  ctx.strokeStyle = 'rgba(40,30,36,.55)'; ctx.lineWidth = 2;
-  for (const [y0, sag] of [[12.6, 1.1], [9.8, 0.9]]) {
-    ctx.beginPath();
-    for (let wx = 4; wx <= 96; wx += 4) {
-      const yy = y0 - Math.sin((wx - 4) / 92 * Math.PI * 4) ** 2 * sag;
-      wx === 4 ? ctx.moveTo(X(wx), Y(yy)) : ctx.lineTo(X(wx), Y(yy));
-      if (wx % 8 === 4) {
-        ctx.fillStyle = ['#ffd76a', '#ff9e5f', '#ff9ec8'][(wx / 8 | 0) % 3];
-        ctx.beginPath(); ctx.arc(X(wx), Y(yy) + S * .18, S * .16, 0, 7); ctx.fill();
-      }
-    }
-    ctx.stroke();
-  }
-  // 中段暗窗（立面生活感，不搶目標窗）
-  for (const fx of [36, 49, 62]) for (const fy of [1.6, 4.6, 7.6]) {
-    ctx.fillStyle = (fx + fy) % 2 < 1 ? 'rgba(255,205,120,.28)' : 'rgba(30,40,70,.5)';
-    roundRect(X(fx - 1.3), Y(fy + 1.1), 2.6 * S, 2.2 * S, 4); ctx.fill();
-    ctx.strokeStyle = 'rgba(51,38,31,.6)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(X(fx), Y(fy + 1.1)); ctx.lineTo(X(fx), Y(fy - 1.1)); ctx.stroke();
-  }
+  drawFacade(ctx, { X, Y, S, animT, by });
   bubbleQueue.length = 0;
   for (const w of state.windows) drawWindow(w, X, Y, S);
   for (const p of PLATFORMS) if (p.kind !== 'ground') drawBalcony(p, X, Y, S);
   for (const b of bubbleQueue) b(); // 泡泡/徽章最後畫，不被樓上窗蓋
 
-  // 地面庭院
-  const gnd = ctx.createLinearGradient(0, groundY, 0, H);
-  gnd.addColorStop(0, '#4e6a48'); gnd.addColorStop(1, '#2e4630');
-  ctx.fillStyle = gnd; ctx.fillRect(0, groundY, W, H - groundY);
-  ctx.fillStyle = 'rgba(255,240,200,.18)'; ctx.fillRect(0, groundY, W, 3);
+  drawCourtyard(ctx, { X, S, W, H, groundY, animT, windows: state.windows });
 
-  // 目標窗呼吸圈：最近未餵（窗下時三招按鈕亮起，見 updateHud）
+  // 目標窗呼吸框：最近未餵（貼窗框，不畫大圓圈把貓圈住）
   if (started && state.status === 'playing') {
     const target = nearestUnfed();
     if (target) {
       const near = Math.hypot(target.x - state.cat.x, target.y - state.cat.y - .7) <= VERB_RADIUS;
-      ctx.strokeStyle = near ? 'rgba(255,215,106,.95)' : 'rgba(255,215,106,.45)';
-      ctx.lineWidth = near ? 4 : 3;
-      ctx.beginPath(); ctx.arc(X(target.x), Y(target.y), (3.1 + Math.sin(animT * 3.2) * .25) * S, 0, 7); ctx.stroke();
+      const pulse = Math.sin(animT * 3.2) * S * .12;
+      ctx.strokeStyle = near ? 'rgba(255,215,106,.98)' : 'rgba(255,215,106,.55)';
+      ctx.lineWidth = near ? 4.5 : 3;
+      roundRect(X(target.x) - 2.95 * S - pulse, Y(target.y) - 1.7 * S - pulse,
+        5.9 * S + pulse * 2, 3.4 * S + pulse * 2, 10);
+      ctx.stroke();
+      drawTargetGuide(target, X, Y, S, W, H, near);
     }
   }
   drawJumi(X, Y, S);
   drawParticles(X, Y, S);
+  // 暗角：視線收回庭院中央
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .78);
+  vig.addColorStop(0, 'rgba(10,10,26,0)'); vig.addColorStop(1, 'rgba(10,10,26,.34)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
   updateHud();
 }
 
@@ -231,6 +245,39 @@ function nearestUnfed() {
   return state.windows.filter((w) => w.state !== 'fed')
     .sort((a, b) => Math.hypot(a.x - state.cat.x, a.y - state.cat.y) -
                     Math.hypot(b.x - state.cat.x, b.y - state.cat.y))[0] || null;
+}
+
+// 目標指引：畫面內飄香味點點；畫面外邊緣箭頭（圖示+方向，不寫字）
+function drawTargetGuide(target, X, Y, S, W, H, near) {
+  const tx = X(target.x), ty = Y(target.y);
+  const icon = target.id === 1 || target.id === 7 ? '🐟' : '🥫';
+  if (tx > 30 && tx < W - 30 && ty > 60 && ty < H - 130) {
+    if (near) return;
+    // 香味軌跡：從窗飄向焗米的點點
+    for (let i = 0; i < 7; i++) {
+      const k = ((animT * .55 + i / 7) % 1);
+      const px = tx + (X(state.cat.x) - tx) * k;
+      const py = ty + (Y(state.cat.y + 1.6) - ty) * k - Math.sin(k * Math.PI) * S * 1.1;
+      ctx.fillStyle = `rgba(255,228,170,${(0.95 * (1 - k * .7)).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(px, py, S * (.15 + .13 * (1 - k)), 0, 7); ctx.fill();
+    }
+    return;
+  }
+  const cxp = Math.max(46, Math.min(W - 46, tx));
+  const cyp = Math.max(92, Math.min(H - 190, ty));
+  const ang = Math.atan2(ty - cyp, tx - cxp);
+  const bob = Math.sin(animT * 4) * 5;
+  ctx.save();
+  ctx.translate(cxp + Math.cos(ang) * bob, cyp + Math.sin(ang) * bob);
+  ctx.fillStyle = 'rgba(255,215,106,.95)';
+  ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#7a3b12'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(icon, -4, 1);
+  ctx.save(); ctx.rotate(ang); ctx.translate(19, 0);
+  ctx.fillStyle = '#7a3b12';
+  ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -8); ctx.lineTo(-5, 8); ctx.closePath(); ctx.fill();
+  ctx.restore(); ctx.restore();
 }
 
 function drawWindow(w, X, Y, S) {
@@ -302,6 +349,7 @@ function drawResident(w, cx, cy, S, r) {
     else if (r.anim === 'freeze') { dx = 0; dy = 0; }
   }
   ctx.save(); ctx.translate(cx - S * .95 + dx, cy + dy); ctx.rotate(rot); // 住戶左移，臉不被焗米擋
+  if (r) { const pop = 1 + Math.max(0, .3 - (t - r.t0)) * .55; ctx.scale(pop, pop); } // 反應瞬間放大
   const u = S, skin = ['#f2c49b', '#e8b088', '#f7cf9f', '#c98a5e', '#f2c49b', '#e8b088', '#e0aa80'][w.id - 1];
   const shirt = ['#b85c4a', '#5e8ab8', '#e8a83c', '#7a4a9e', '#e86aa8', '#3c9e6a', '#6a7a8a'][w.id - 1];
   // 身體+頭
@@ -397,12 +445,26 @@ function drawJumi(X, Y, S) {
   const { coat, face, eyes } = JUMI_TOKENS;
   const c = state.cat, cx = X(c.x), feetY = Y(c.y);
   const running = c.grounded && Math.abs(c.vx) > .5;
-  const dance = state.status === 'won';
+  const dance = state.status === 'won' || animT < celebrateUntil;
   const bob = dance ? Math.abs(Math.sin(animT * 9)) * S * .5
     : running ? Math.abs(Math.sin(animT * 16)) * S * .12 : Math.sin(animT * 2.2) * S * .04;
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
-  ctx.beginPath(); ctx.ellipse(cx, feetY + 4, S * 1.3, S * .22, 0, 0, 7); ctx.fill();
-  ctx.save(); ctx.translate(cx, feetY - bob); ctx.scale(c.face, 1);
+  // 影子隨高度縮小變淡（跳多高看得出來）
+  const surfY = Math.max(0, ...PLATFORMS.filter((p) => c.x >= p.x - .4 && c.x <= p.x + p.w + .4 && p.y <= c.y + .01).map((p) => p.y));
+  const airK = Math.max(.35, 1 - (c.y - surfY) * .12);
+  ctx.fillStyle = `rgba(0,0,0,${(.3 * airK).toFixed(2)})`;
+  ctx.beginPath(); ctx.ellipse(cx, Y(surfY) + 4, S * 1.3 * airK, S * .22 * airK, 0, 0, 7); ctx.fill();
+  if (c.gliding) { // 滑翔風線
+    ctx.strokeStyle = 'rgba(255,247,232,.55)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const wy = feetY - S * (.5 + i * .55), wx = cx - c.face * S * (1.6 + ((animT * 7 + i * .37) % 1) * 2.2);
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx - c.face * S * 1.1, wy); ctx.stroke();
+    }
+  }
+  ctx.save(); ctx.translate(cx, feetY - bob);
+  // 落地壓扁 / 上升拉長（squash & stretch）
+  const squash = squashT > 0 ? squashT / .18 * .22 : 0;
+  const stretch = !c.grounded ? Math.max(-.1, Math.min(.16, c.vy * .008)) : 0;
+  ctx.scale(c.face * (1 + squash - stretch * .5), 1 - squash + stretch);
   if (c.pose === 'belly' && c.poseT > 0) ctx.rotate(Math.sin(animT * 10) * .55);
   if (c.pose === 'rub' && c.poseT > 0) ctx.translate(Math.sin(animT * 14) * S * .12, 0);
   if (dance) ctx.rotate(Math.sin(animT * 9) * .28);
@@ -493,6 +555,9 @@ function drawParticles(X, Y, S) {
     if (p.kind === 'ring') {
       ctx.strokeStyle = `rgba(255,240,200,${(a * .8).toFixed(2)})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), (.5 + p.t * 9) * S, 0, 7); ctx.stroke();
+    } else if (p.kind === 'dust') {
+      ctx.fillStyle = `rgba(230,216,190,${(a * .5).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), S * (.16 + p.t * .5), 0, 7); ctx.fill();
     } else if (p.kind === 'food') {
       const k = p.t / p.life;
       const fx = p.x + (state.cat.x - p.x) * k, fy = p.y + (state.cat.y + 1 - p.y) * k + Math.sin(k * Math.PI) * 1.6;
@@ -510,20 +575,14 @@ function drawParticles(X, Y, S) {
 let hudCache = '';
 function updateHud() {
   const dots = state.windows.map((w) =>
-    `<span class="${w.state}">${w.state === 'fed' ? '🐟' : w.state === 'half' ? '❤️' : '●'}</span>`).join('');
+    `<span class="${w.state}" style="--dot:${w.light}">${w.state === 'fed' ? '🐟' : w.state === 'half' ? '❤️' : '●'}</span>`).join('');
   if (dots !== hudCache) { hudCache = dots; $('dots').innerHTML = dots; }
   const target = nearestUnfed();
   const near = started && target &&
     Math.hypot(target.x - state.cat.x, target.y - state.cat.y - .7) <= VERB_RADIUS;
   document.body.classList.toggle('near-window', !!near);
 }
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
+function roundRect(x, y, w, h, r) { rrPath(ctx, x, y, w, h, r); }
 function hexA(hex, a) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return `rgba(${r},${g},${b},${a.toFixed(2)})`;
@@ -533,8 +592,27 @@ function hexA(hex, a) {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000);
-  last = now; animT += dt;
+  last = now; animT += dt; lastDt = Math.max(dt, 1 / 240);
+  if (shakeT > 0) shakeT -= dt;
+  if (squashT > 0) squashT -= dt;
   if (started && state.status === 'playing') {
+    // 方向鈴 + 跑步揚塵
+    bellT -= dt;
+    const target = nearestUnfed();
+    if (bellT <= 0 && target) {
+      bellT = 2.6;
+      const dx = target.x - state.cat.x, dy = target.y - state.cat.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > VERB_RADIUS) {
+        sfx.bell(Math.round((target.y - 1.6) / 3), Math.max(-1, Math.min(1, dx / 26)),
+          Math.max(.018, Math.min(.07, .09 - dist * .0011)));
+      }
+    }
+    dustT -= dt;
+    if (state.cat.grounded && Math.abs(state.cat.vx) > .5 && dustT <= 0) {
+      dustT = .09;
+      particles.push({ kind: 'dust', x: state.cat.x - state.cat.face * .9, y: state.cat.y + .12, vx: -state.cat.face * 1.2, vy: .5, t: 0, life: .4 });
+    }
     step(state, {
       left: input.left, right: input.right, jumpHeld: input.jumpHeld,
       jumpPressed: pressed.jump, meowPressed: pressed.meow,
@@ -546,6 +624,7 @@ function frame(now) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i]; p.t += dt;
     if (p.kind === 'icon') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 5 * dt; }
+    if (p.kind === 'dust') { p.x += p.vx * dt; p.y += p.vy * dt; }
     if (p.t >= p.life) particles.splice(i, 1);
   }
   draw();
