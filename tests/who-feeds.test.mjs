@@ -298,3 +298,40 @@ test('property：隨機輸入 20000 步不 NaN、不出界、fed 單調', () => 
     prevFed = s.fedCount;
   }
 });
+
+test('invisible tutorial：guidePhase go→verb→jump→free，不用說明一次一動作', async () => {
+  const { guidePhase } = await import('../src/who-feeds/engine.js');
+  const s = createState();
+  assert.equal(guidePhase(s), 'go', '出生：只亮往右');
+  // 照亮的那顆做：按住右走，1 秒內進 verb 階段
+  let t = 0;
+  while (guidePhase(s) === 'go' && t < 3) { step(s, { right: true }, 1 / 60); t += 1 / 60; }
+  assert.equal(guidePhase(s), 'verb');
+  assert.ok(t < 1, `走到窗下 ${t.toFixed(2)}s`);
+  // 照亮的那顆按：肚 → 首勝，總時間 <2s（10 秒首勝門檻的 1/5）
+  press(s, 'belly');
+  assert.equal(s.fedCount, 1);
+  assert.ok(s.t < 2, `首勝 ${s.t.toFixed(2)}s`);
+  assert.equal(guidePhase(s), 'jump', '下一扇在樓上：只亮跳');
+  s.cat.y = 3; // 跳上陽台後放行
+  assert.equal(guidePhase(s), 'free');
+});
+
+test('property：新手只照亮的按鈕做（右→任意招×2）必首勝 <3s，500 種子走速抖動', async () => {
+  const { guidePhase } = await import('../src/who-feeds/engine.js');
+  let seed = 424242;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let game = 0; game < 500; game++) {
+    const s = createState();
+    let guard = 0;
+    while (guidePhase(s) === 'go' && guard++ < 600) {
+      // 新手反應慢：隨機停頓，但方向照箭頭
+      step(s, { right: rnd() < 0.7 }, 1 / 60);
+    }
+    assert.equal(guidePhase(s), 'verb', `game ${game}`);
+    press(s, VERBS[Math.floor(rnd() * 3)]);
+    if (s.fedCount === 0) press(s, VERBS[Math.floor(rnd() * 3)]);
+    assert.equal(s.fedCount, 1, `game ${game} 首勝`);
+    assert.ok(s.t < 3, `game ${game} ${s.t.toFixed(2)}s`);
+  }
+});

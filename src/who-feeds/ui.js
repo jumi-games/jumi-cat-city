@@ -1,6 +1,6 @@
 // 《焗米：今晚誰餵我？》UI — canvas + WebAudio 合成，零外部檔。
 // 只讀 engine state、送 input、消費 events 做聲光。住戶不講人話：動作+圖示。
-import { createState, step, restart, PLATFORMS, VERB_RADIUS } from './engine.js';
+import { createState, step, restart, PLATFORMS, VERB_RADIUS, guidePhase, bestVerb } from './engine.js';
 import { JUMI_TOKENS } from './jumi-tokens.js';
 import { drawBackdrop, drawFacade, drawCourtyard, roundRect as rrPath } from './scenery.js';
 
@@ -183,8 +183,13 @@ function draw() {
   const W = innerWidth, H = innerHeight, aspect = W / H;
   const viewW = aspect >= 1.5 ? 36 : aspect >= 1 ? 30 : 15; // 拉近：貓夠大、樓填滿畫面
   const S = W / viewW;
+  const guide = guidePhase(state);
+  // 首屏構圖：貓+第一扇窗同時完整入鏡（舊版窗被右緣切掉，玩家看不到目標）
+  const frameBoth = (!started || guide === 'go' || guide === 'verb') && state.windows[0].state !== 'fed';
   // 平滑相機 + 速度前瞻（Aurelia 教訓：相機步跳是手感殺手）
-  const targetCamX = Math.max(0, Math.min(100 - viewW, state.cat.x + state.cat.vx * .22 - viewW * 0.38));
+  const targetCamX = Math.max(0, Math.min(100 - viewW, frameBoth
+    ? (state.cat.x + state.windows[0].x) / 2 - viewW / 2
+    : state.cat.x + state.cat.vx * .22 - viewW * 0.38));
   const targetLift = Math.min(9, Math.max(0, state.cat.y)) * S * 0.42;
   if (cam.x == null) { cam.x = targetCamX; cam.lift = targetLift; }
   const k = 1 - Math.exp(-lastDt * 5.5);
@@ -219,7 +224,8 @@ function draw() {
   drawCourtyard(ctx, { X, S, W, H, groundY, animT, windows: state.windows });
 
   // 目標窗呼吸框：最近未餵（貼窗框，不畫大圓圈把貓圈住）
-  if (started && state.status === 'playing') {
+  // 標題畫面也畫：首屏不用讀字就看懂「餓貓 → 那扇窗有魚」
+  if (state.status === 'playing') {
     const target = nearestUnfed();
     if (target) {
       const near = Math.hypot(target.x - state.cat.x, target.y - state.cat.y - .7) <= VERB_RADIUS;
@@ -229,10 +235,20 @@ function draw() {
       roundRect(X(target.x) - 2.95 * S - pulse, Y(target.y) - 1.7 * S - pulse,
         5.9 * S + pulse * 2, 3.4 * S + pulse * 2, 10);
       ctx.stroke();
-      drawTargetGuide(target, X, Y, S, W, H, near);
+      drawTargetGuide(target, X, Y, S, W, H, near && started);
+      if (!started || guide === 'go') drawGoChevrons(target, X, Y, S);
+      if (guide === 'verb' && started) {
+        // 阿嬤泡泡直接示範招式圖示，玩家照按亮的那顆
+        bubble(X(target.x) + 2.6 * S, Y(target.y) - 2.6 * S + Math.sin(animT * 4) * 4, S * .95, VERB_ICON[bestVerb(target)]);
+      }
+      if (guide === 'jump' && started) drawJumpChevrons(X, Y, S);
     }
   }
   drawJumi(X, Y, S);
+  if (!started || guide === 'go') {
+    // 空碗泡泡：餓，不用寫字
+    bubble(X(state.cat.x) + .4 * S, Y(state.cat.y + 4.6) + Math.sin(animT * 3) * 5, S * .95, '🍚');
+  }
   drawParticles(X, Y, S);
   // 暗角：視線收回庭院中央
   const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .78);
@@ -278,6 +294,45 @@ function drawTargetGuide(target, X, Y, S, W, H, near) {
   ctx.fillStyle = '#7a3b12';
   ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -8); ctx.lineTo(-5, 8); ctx.closePath(); ctx.fill();
   ctx.restore(); ctx.restore();
+}
+
+// 地面流動箭頭：貓腳下往目標窗方向，不用讀字就知道往哪走
+function drawGoChevrons(target, X, Y, S) {
+  const dir = Math.sign(target.x - state.cat.x) || 1;
+  const y = Y(state.cat.y) + S * .55;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,215,106,.95)'; ctx.lineWidth = Math.max(4, S * .22);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const k = (animT * 1.4 + i / 3) % 1;
+    const x = X(state.cat.x) + dir * (1.9 + k * 3.4) * S;
+    ctx.globalAlpha = .25 + .75 * Math.sin(k * Math.PI);
+    ctx.beginPath();
+    ctx.moveTo(x - dir * S * .42, y - S * .42);
+    ctx.lineTo(x + dir * S * .3, y);
+    ctx.lineTo(x - dir * S * .42, y + S * .42);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 頭上上升箭頭：下一扇在樓上，該跳了
+function drawJumpChevrons(X, Y, S) {
+  const x = X(state.cat.x);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,215,106,.95)'; ctx.lineWidth = Math.max(4, S * .22);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const k = (animT * 1.4 + i / 3) % 1;
+    const y = Y(state.cat.y + 3.4 + k * 2.6);
+    ctx.globalAlpha = .25 + .75 * Math.sin(k * Math.PI);
+    ctx.beginPath();
+    ctx.moveTo(x - S * .42, y + S * .3);
+    ctx.lineTo(x, y - S * .42);
+    ctx.lineTo(x + S * .42, y + S * .3);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawWindow(w, X, Y, S) {
@@ -515,7 +570,7 @@ function drawJumi(X, Y, S) {
   drawGaze(u * .3, -u * .08, u * .17, eyes.cloudinessDrawRight);   // 繪製座標 +x 側小塊霧（兩隻都霧）
   ctx.fillStyle = face.nose;
   ctx.beginPath(); ctx.ellipse(u * .05, u * .22, u * .11, u * .08, 0, 0, 7); ctx.fill();
-  if ((c.pose === 'meow' && c.poseT > 0) || dance) {
+  if ((c.pose === 'meow' && c.poseT > 0) || dance || (!started && (animT % 2.2) < .55)) {
     ctx.fillStyle = face.mouthInner;
     ctx.beginPath(); ctx.ellipse(u * .08, u * .48, u * .2, u * .26, 0, 0, 7); ctx.fill();
     ctx.fillStyle = face.tongue;
@@ -574,13 +629,19 @@ function drawParticles(X, Y, S) {
 
 let hudCache = '';
 function updateHud() {
+  // 七個飯碗：灰=還沒討到、亮=吃到了，目標不用讀字
   const dots = state.windows.map((w) =>
-    `<span class="${w.state}" style="--dot:${w.light}">${w.state === 'fed' ? '🐟' : w.state === 'half' ? '❤️' : '●'}</span>`).join('');
+    `<span class="${w.state}">${w.state === 'fed' ? '🐟' : w.state === 'half' ? '❤️' : '🍚'}</span>`).join('');
   if (dots !== hudCache) { hudCache = dots; $('dots').innerHTML = dots; }
   const target = nearestUnfed();
   const near = started && target &&
     Math.hypot(target.x - state.cat.x, target.y - state.cat.y - .7) <= VERB_RADIUS;
   document.body.classList.toggle('near-window', !!near);
+  // 一次只亮一顆按鈕（CSS 依 data-guide 壓暗其他顆）
+  const guide = started ? guidePhase(state) : 'title';
+  if (document.body.dataset.guide !== guide) document.body.dataset.guide = guide;
+  const best = guide === 'verb' ? bestVerb(state.windows[0]) : null;
+  if (document.body.dataset.bestVerb !== (best || '')) document.body.dataset.bestVerb = best || '';
 }
 function roundRect(x, y, w, h, r) { rrPath(ctx, x, y, w, h, r); }
 function hexA(hex, a) {

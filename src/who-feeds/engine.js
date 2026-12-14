@@ -31,6 +31,23 @@ export const WINDOW_DEFS = [
 ];
 export const bestVerb = (w) => VERBS.find((v) => w.score[v] === 2);
 
+// Invisible tutorial：不用說明就懂 = 一次只給一個明顯動作。
+// go（往目標窗走）→ verb（窗下按招，W1 亂按 ≤2 招首勝）→ jump（下一扇在樓上）→ free。
+// 純函數，UI 只負責把對應按鈕亮起來、其他壓暗；玩家隨時可偏離，不鎖死。
+export function guidePhase(state) {
+  if (state.status !== 'playing') return 'free';
+  if (state.fedCount === 0) {
+    const w1 = state.windows[0];
+    return distTo(state, w1) <= VERB_RADIUS ? 'verb' : 'go';
+  }
+  if (state.fedCount === 1 && state.cat.grounded && state.cat.y < 3) {
+    const target = state.windows.filter((w) => w.state !== 'fed')
+      .sort((a, b) => distTo(state, a) - distTo(state, b))[0];
+    if (target && target.y > state.cat.y + 2) return 'jump';
+  }
+  return 'free';
+}
+
 export function createState() {
   return {
     t: 0, status: 'playing', // 'playing' | 'won'（沒有 lost：天不全黑）

@@ -17,7 +17,7 @@ body {
   pointer-events: none;
 }
 #dots { flex: 1; display: flex; gap: 7px; font-size: 25px; line-height: 1; text-shadow: 0 1px 4px #0009; }
-#dots .unfed { color: var(--dot, #8a94b8); opacity: .75; }
+#dots .unfed { opacity: .32; filter: grayscale(1); }
 #dots .half { filter: drop-shadow(0 0 5px #ff9ec8); }
 #dots .fed { filter: drop-shadow(0 0 7px #ffd76a); }
 /* 標題畫面不露控制鈕/HUD：首屏只有標題+一句+開始 */
@@ -56,6 +56,39 @@ body.near-window .ctl.verb {
 }
 @keyframes verbPulse { from { transform: scale(1); } to { transform: scale(1.07); } }
 .ctl.verb:active, .ctl.verb.down { animation: none; }
+
+/* Invisible tutorial：一次只亮一顆按鈕，其他壓暗縮小（不消失，玩家知道它們存在） */
+.ctl { transition: opacity .3s ease, transform .3s ease, background .3s ease; }
+body[data-guide="go"] #btnLeft,
+body[data-guide="go"] .ctl.jump,
+body[data-guide="go"] .ctl.verb,
+body[data-guide="verb"] #btnLeft,
+body[data-guide="verb"] #btnRight,
+body[data-guide="verb"] .ctl.jump {
+  opacity: .16; transform: scale(.82); pointer-events: none;
+}
+body[data-guide="go"] #btnRight {
+  width: 92px; height: 92px; font-size: 38px;
+  border-color: #ffd76a; background: #b85c1ee6;
+  box-shadow: 0 0 24px #ffd76a99, 0 4px 14px #0008;
+  animation: guidePulse .7s ease-in-out infinite alternate;
+}
+body[data-guide="verb"] .ctl.verb { opacity: .45; }
+body[data-guide="verb"][data-best-verb="meow"] #btn-meow,
+body[data-guide="verb"][data-best-verb="rub"] #btn-rub,
+body[data-guide="verb"][data-best-verb="belly"] #btn-belly {
+  opacity: 1; width: 92px; height: 92px; font-size: 38px;
+  border-color: #ffd76a; background: #b85c1ee6;
+  box-shadow: 0 0 24px #ffd76a99, 0 4px 14px #0008;
+  animation: guidePulse .7s ease-in-out infinite alternate;
+}
+body[data-guide="jump"] .ctl.jump {
+  width: 92px; height: 92px; font-size: 36px;
+  border-color: #ffd76a;
+  box-shadow: 0 0 24px #ffd76a99, 0 4px 14px #0008;
+  animation: guidePulse .7s ease-in-out infinite alternate;
+}
+@keyframes guidePulse { from { transform: scale(1); } to { transform: scale(1.1); } }
 .ctl:active, .ctl.down { transform: scale(.9); background: #ffb347; color: #40260a; }
 
 .overlay {
